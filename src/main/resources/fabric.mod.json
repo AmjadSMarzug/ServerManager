@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "id": "embeddedmc",
+  "id": "servermanager",
   "version": "${version}",
-  "name": "EmbeddedMC",
+  "name": "ServerManager",
   "description": "Run Paper/Spigot plugins in singleplayer with an embedded server",
   "authors": ["marti"],
   "contact": {
-    "homepage": "https://github.com/marti/EmbeddedMC",
-    "sources": "https://github.com/marti/EmbeddedMC"
+    "homepage": "https://github.com/AmjadSMarzug/ServerManager",
+    "sources": "https://github.com/AmjadSMarzug/ServerManager"
   },
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.embeddedmc.EmbeddedMC"],
-    "client": ["com.embeddedmc.client.EmbeddedMCClient"]
+    "main": ["com.servermanager.ServerManagerMod"],
+    "client": ["com.servermanager.client.ServerManagerClient"]
   },
-  "mixins": ["embeddedmc.mixins.json"],
+  "mixins": ["servermanager.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.0",
     "minecraft": "~1.21.11",

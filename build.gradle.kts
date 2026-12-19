@@ -20,7 +20,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        register("embeddedmc") {
+        register("servermanager") {
             sourceSet(sourceSets["main"])
             sourceSet(sourceSets["client"])
         }
