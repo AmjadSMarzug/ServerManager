@@ -1,5 +1,8 @@
+> [!WARNING]
+> this is a fork of [LowdFX/EmbeddedMC](https://github.com/LowdFX/EmbeddedMC), renamed to ServerManager. all credit for the original mod goes to them
+
 <p align="center">
-  <img src="assets/logo.png" alt="EmbeddedMC Logo" width="400">
+  <img src="assets/logo.png" alt="ServerManager Logo" width="400">
 </p>
 
 <p align="center">
@@ -32,7 +35,7 @@
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 1.21.11
 2. Download and install [Fabric API](https://modrinth.com/mod/fabric-api)
-3. Download EmbeddedMC and place it in your `mods` folder
+3. Download ServerManager and place it in your `mods` folder
 4. Launch Minecraft
 
 ## Usage
@@ -66,10 +69,10 @@
 
 ## Configuration
 
-EmbeddedMC stores its data in the `embeddedmc` folder in your Minecraft directory:
+ServerManager stores its data in the `servermanager` folder in your Minecraft directory:
 
 ```
-embeddedmc/
+servermanager/
 ├── config.json          # Global mod configuration
 └── instances/           # Server instances
     └── <instance-id>/
@@ -103,8 +106,8 @@ embeddedmc/
 
 ```bash
 # Clone the repository
-git clone https://github.com/marti/EmbeddedMC.git
-cd EmbeddedMC
+git clone https://github.com/AmjadSMarzug/ServerManager.git
+cd ServerManager
 
 # Build the mod
 ./gradlew build
