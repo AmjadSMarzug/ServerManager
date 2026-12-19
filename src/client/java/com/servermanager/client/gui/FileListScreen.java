@@ -430,7 +430,7 @@ public class FileListScreen extends Screen {
 
             @Override
             public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
-                if (click.button() == 0) {
+                if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                     long now = System.currentTimeMillis();
                     if (now - lastClickTime < 250) {
                         // Double click - open file/folder

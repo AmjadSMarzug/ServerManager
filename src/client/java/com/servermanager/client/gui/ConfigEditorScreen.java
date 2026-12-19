@@ -501,7 +501,7 @@ public class ConfigEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent click) {
-        if (click.button() == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             isSelecting = false;
             // If selection start equals cursor, clear selection (just a click)
             if (selectionStartLine == cursorLine && selectionStartCol == cursorColumn) {

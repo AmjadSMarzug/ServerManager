@@ -1,5 +1,6 @@
 package com.servermanager.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -127,7 +128,7 @@ public class VersionSelectScreen extends Screen {
 
             @Override
             public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
-                if (click.button() == 0) {
+                if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                     long now = System.currentTimeMillis();
                     if (now - lastClickTime < 250) {
                         // Double click - select and close

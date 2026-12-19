@@ -1,5 +1,6 @@
 package com.servermanager.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.servermanager.ServerManagerMod;
 import com.servermanager.config.ServerInstance;
 import java.io.IOException;
@@ -229,7 +230,7 @@ public class PluginManagerScreen extends Screen {
 
             @Override
             public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
-                if (click.button() == 0) {
+                if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                     long now = System.currentTimeMillis();
                     if (now - lastClickTime < 250) {
                         // Double click - open plugin folder

@@ -185,7 +185,7 @@ public class ConsoleScreen extends Screen {
         int consoleLeft = 10;
         int consoleRight = this.width - 10;
 
-        if (button == 0 && mouseX >= consoleLeft && mouseX <= consoleRight &&
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && mouseX >= consoleLeft && mouseX <= consoleRight &&
             mouseY >= consoleTop && mouseY <= consoleBottom) {
             // Start selection
             int lineHeight = 10;
@@ -228,7 +228,7 @@ public class ConsoleScreen extends Screen {
         double mouseY = click.y();
         int button = click.button();
 
-        if (isSelecting && button == 0) {
+        if (isSelecting && button == InputConstants.MOUSE_BUTTON_LEFT) {
             int consoleTop = 30;
             int consoleLeft = 10;
             int lineHeight = 10;
@@ -248,7 +248,7 @@ public class ConsoleScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent click) {
-        if (click.button() == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             isSelecting = false;
         }
         return super.mouseReleased(click);

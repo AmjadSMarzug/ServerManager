@@ -1,5 +1,6 @@
 package com.servermanager.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.servermanager.ServerManagerMod;
 import com.servermanager.config.ServerInstance;
 import net.minecraft.ChatFormatting;
@@ -181,7 +182,7 @@ public class ServerListWidget extends ObjectSelectionList<ServerListWidget.Serve
 
         @Override
         public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
-            if (click.button() == 0) {
+            if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 double mouseX = click.x();
                 double mouseY = click.y();
 
