@@ -10,6 +10,7 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -140,11 +141,22 @@ public class EmbeddedServer {
         return true;
     }
 
+    // "java" isnt on the PATH in flatpak launchers (prism etc), so default to the java minecraft is running on
+    private static String javaExecutable() {
+        String configured = ServerManagerMod.getInstance().getConfig().getJavaPath();
+        if (configured != null && !configured.isBlank() && !configured.equals("java")) {
+            return configured;
+        }
+        String exe = System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java";
+        Path own = Path.of(System.getProperty("java.home"), "bin", exe);
+        return Files.isExecutable(own) ? own.toString() : "java";
+    }
+
     private List<String> buildCommand() {
         List<String> command = new ArrayList<>();
 
         // Java executable
-        command.add(ServerManagerMod.getInstance().getConfig().getJavaPath());
+        command.add(javaExecutable());
 
         // Memory settings
         command.add("-Xms" + instance.getRamMB() + "M");
