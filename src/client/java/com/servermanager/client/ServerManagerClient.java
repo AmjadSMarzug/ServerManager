@@ -3,6 +3,7 @@ package com.servermanager.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.servermanager.ServerManagerMod;
 import com.servermanager.client.gui.ConsoleScreen;
+import com.servermanager.client.gui.TitleScreenButton;
 import com.servermanager.config.ServerInstance;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
@@ -28,6 +29,8 @@ public class ServerManagerClient implements ClientModInitializer {
     public void onInitializeClient() {
         instance = this;
         ServerManagerMod.LOGGER.info("ServerManager client initialized!");
+
+        TitleScreenButton.register();
 
         // Register console keybinding (K key) in our custom category
         consoleKeyBinding = KeyMappingHelper.registerKeyMapping(new KeyMapping(
