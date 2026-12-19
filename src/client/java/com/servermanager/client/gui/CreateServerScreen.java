@@ -5,20 +5,19 @@ import com.servermanager.config.ServerInstance;
 import com.servermanager.download.PaperAPI;
 import com.servermanager.download.PurpurAPI;
 import com.servermanager.server.ServerType;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public class CreateServerScreen extends Screen {
     private final Screen parent;
 
-    private TextFieldWidget nameField;
+    private EditBox nameField;
     private ServerType selectedType = ServerType.PAPER;
     private String selectedVersion = "1.21.11";
     private int selectedRam = 2048;
@@ -27,13 +26,13 @@ public class CreateServerScreen extends Screen {
     private boolean userSelectedVersion = false;
 
     // Server type buttons
-    private ButtonWidget paperButton;
-    private ButtonWidget purpurButton;
-    private ButtonWidget foliaButton;
-    private ButtonWidget versionButton;
+    private Button paperButton;
+    private Button purpurButton;
+    private Button foliaButton;
+    private Button versionButton;
 
     public CreateServerScreen(Screen parent) {
-        super(Text.translatable("servermanager.screen.create_server"));
+        super(Component.translatable("servermanager.screen.create_server"));
         this.parent = parent;
     }
 
@@ -45,10 +44,10 @@ public class CreateServerScreen extends Screen {
         int spacing = 30;
 
         // Name field
-        this.nameField = new TextFieldWidget(this.textRenderer, centerX - fieldWidth / 2, startY, fieldWidth, 20, Text.translatable("servermanager.label.name"));
-        this.nameField.setText("My Server");
+        this.nameField = new EditBox(this.font, centerX - fieldWidth / 2, startY, fieldWidth, 20, Component.translatable("servermanager.label.name"));
+        this.nameField.setValue("My Server");
         this.nameField.setMaxLength(32);
-        this.addSelectableChild(this.nameField);
+        this.addWidget(this.nameField);
 
         // Server type buttons (3 buttons side by side)
         int typeButtonWidth = 64;
@@ -56,42 +55,42 @@ public class CreateServerScreen extends Screen {
         int totalTypeWidth = typeButtonWidth * 3 + typeButtonSpacing * 2;
         int typeStartX = centerX - totalTypeWidth / 2;
 
-        this.paperButton = ButtonWidget.builder(
-                Text.literal("Paper"),
+        this.paperButton = Button.builder(
+                Component.literal("Paper"),
                 button -> selectServerType(ServerType.PAPER)
-        ).dimensions(typeStartX, startY + spacing, typeButtonWidth, 20).build();
-        this.addDrawableChild(this.paperButton);
+        ).bounds(typeStartX, startY + spacing, typeButtonWidth, 20).build();
+        this.addRenderableWidget(this.paperButton);
 
-        this.purpurButton = ButtonWidget.builder(
-                Text.literal("Purpur"),
+        this.purpurButton = Button.builder(
+                Component.literal("Purpur"),
                 button -> selectServerType(ServerType.PURPUR)
-        ).dimensions(typeStartX + typeButtonWidth + typeButtonSpacing, startY + spacing, typeButtonWidth, 20).build();
-        this.addDrawableChild(this.purpurButton);
+        ).bounds(typeStartX + typeButtonWidth + typeButtonSpacing, startY + spacing, typeButtonWidth, 20).build();
+        this.addRenderableWidget(this.purpurButton);
 
-        this.foliaButton = ButtonWidget.builder(
-                Text.literal("Folia"),
+        this.foliaButton = Button.builder(
+                Component.literal("Folia"),
                 button -> selectServerType(ServerType.FOLIA)
-        ).dimensions(typeStartX + (typeButtonWidth + typeButtonSpacing) * 2, startY + spacing, typeButtonWidth, 20).build();
-        this.addDrawableChild(this.foliaButton);
+        ).bounds(typeStartX + (typeButtonWidth + typeButtonSpacing) * 2, startY + spacing, typeButtonWidth, 20).build();
+        this.addRenderableWidget(this.foliaButton);
 
         // Load versions
         loadVersions();
 
         // Version selector (click to open version list)
-        this.versionButton = ButtonWidget.builder(
-                Text.literal(selectedVersion),
+        this.versionButton = Button.builder(
+                Component.literal(selectedVersion),
                 button -> openVersionSelector()
-        ).dimensions(centerX - fieldWidth / 2, startY + spacing * 2, fieldWidth, 20).build();
-        this.addDrawableChild(this.versionButton);
+        ).bounds(centerX - fieldWidth / 2, startY + spacing * 2, fieldWidth, 20).build();
+        this.addRenderableWidget(this.versionButton);
 
         // RAM slider
-        this.addDrawableChild(new SliderWidget(centerX - fieldWidth / 2, startY + spacing * 3, fieldWidth, 20,
-                Text.literal("RAM: " + selectedRam + " MB"), (selectedRam - 512) / 7680.0) {
+        this.addRenderableWidget(new AbstractSliderButton(centerX - fieldWidth / 2, startY + spacing * 3, fieldWidth, 20,
+                Component.literal("RAM: " + selectedRam + " MB"), (selectedRam - 512) / 7680.0) {
             @Override
             protected void updateMessage() {
                 selectedRam = 512 + (int) (this.value * 7680);
                 selectedRam = (selectedRam / 256) * 256; // Round to 256MB
-                this.setMessage(Text.literal("RAM: " + selectedRam + " MB"));
+                this.setMessage(Component.literal("RAM: " + selectedRam + " MB"));
             }
 
             @Override
@@ -102,12 +101,12 @@ public class CreateServerScreen extends Screen {
         });
 
         // Slots slider (1-100 players)
-        this.addDrawableChild(new SliderWidget(centerX - fieldWidth / 2, startY + spacing * 4, fieldWidth, 20,
-                Text.translatable("servermanager.label.slots_value", selectedSlots), (selectedSlots - 1) / 99.0) {
+        this.addRenderableWidget(new AbstractSliderButton(centerX - fieldWidth / 2, startY + spacing * 4, fieldWidth, 20,
+                Component.translatable("servermanager.label.slots_value", selectedSlots), (selectedSlots - 1) / 99.0) {
             @Override
             protected void updateMessage() {
                 selectedSlots = 1 + (int) (this.value * 99);
-                this.setMessage(Text.translatable("servermanager.label.slots_value", selectedSlots));
+                this.setMessage(Component.translatable("servermanager.label.slots_value", selectedSlots));
             }
 
             @Override
@@ -117,16 +116,16 @@ public class CreateServerScreen extends Screen {
         });
 
         // Create button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.create"),
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.create"),
                 button -> createServer()
-        ).dimensions(centerX - 105, this.height - 52, 100, 20).build());
+        ).bounds(centerX - 105, this.height - 52, 100, 20).build());
 
         // Cancel button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.back"),
-                button -> this.client.setScreen(parent)
-        ).dimensions(centerX + 5, this.height - 52, 100, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.back"),
+                button -> this.minecraft.gui.setScreen(parent)
+        ).bounds(centerX + 5, this.height - 52, 100, 20).build());
     }
 
     private void loadVersions() {
@@ -146,10 +145,10 @@ public class CreateServerScreen extends Screen {
                         if (!userSelectedVersion) {
                             selectedVersion = availableVersions.get(0);
                             // Update button on main thread
-                            if (client != null) {
-                                client.execute(() -> {
+                            if (minecraft != null) {
+                                minecraft.execute(() -> {
                                     if (versionButton != null) {
-                                        versionButton.setMessage(Text.literal(selectedVersion));
+                                        versionButton.setMessage(Component.literal(selectedVersion));
                                     }
                                 });
                             }
@@ -174,18 +173,18 @@ public class CreateServerScreen extends Screen {
 
     private void openVersionSelector() {
         if (availableVersions != null && !availableVersions.isEmpty()) {
-            this.client.setScreen(new VersionSelectScreen(this, availableVersions, selectedVersion,
+            this.minecraft.gui.setScreen(new VersionSelectScreen(this, availableVersions, selectedVersion,
                 version -> {
                     selectedVersion = version;
                     userSelectedVersion = true;
-                    versionButton.setMessage(Text.literal(selectedVersion));
+                    versionButton.setMessage(Component.literal(selectedVersion));
                 }
             ));
         }
     }
 
     private void createServer() {
-        String name = nameField.getText().trim();
+        String name = nameField.getValue().trim();
         if (name.isEmpty()) {
             name = "My Server";
         }
@@ -205,21 +204,21 @@ public class CreateServerScreen extends Screen {
             // Create new ServerSelectScreen and automatically start the server
             Screen grandParent = parent instanceof ServerSelectScreen sss ? sss.getParent() : parent;
             ServerSelectScreen selectScreen = new ServerSelectScreen(grandParent);
-            this.client.setScreen(selectScreen);
+            this.minecraft.gui.setScreen(selectScreen);
             selectScreen.startServer(instance);
         } else {
             // Fallback if instance creation failed
             Screen grandParent = parent instanceof ServerSelectScreen sss ? sss.getParent() : parent;
-            this.client.setScreen(new ServerSelectScreen(grandParent));
+            this.minecraft.gui.setScreen(new ServerSelectScreen(grandParent));
         }
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 15, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
 
         // Labels (positioned to left of fields with proper spacing)
         int centerX = this.width / 2;
@@ -228,14 +227,14 @@ public class CreateServerScreen extends Screen {
         int startY = 50;
         int spacing = 30;
 
-        context.drawTextWithShadow(this.textRenderer, Text.translatable("servermanager.label.name"), labelX, startY + 6, 0xFFAAAAAA);
-        context.drawTextWithShadow(this.textRenderer, Text.translatable("servermanager.label.type"), labelX, startY + spacing + 6, 0xFFAAAAAA);
-        context.drawTextWithShadow(this.textRenderer, Text.translatable("servermanager.label.version"), labelX, startY + spacing * 2 + 6, 0xFFAAAAAA);
-        context.drawTextWithShadow(this.textRenderer, Text.translatable("servermanager.label.ram"), labelX, startY + spacing * 3 + 6, 0xFFAAAAAA);
-        context.drawTextWithShadow(this.textRenderer, Text.translatable("servermanager.label.slots"), labelX, startY + spacing * 4 + 6, 0xFFAAAAAA);
+        context.text(this.font, Component.translatable("servermanager.label.name"), labelX, startY + 6, 0xFFAAAAAA);
+        context.text(this.font, Component.translatable("servermanager.label.type"), labelX, startY + spacing + 6, 0xFFAAAAAA);
+        context.text(this.font, Component.translatable("servermanager.label.version"), labelX, startY + spacing * 2 + 6, 0xFFAAAAAA);
+        context.text(this.font, Component.translatable("servermanager.label.ram"), labelX, startY + spacing * 3 + 6, 0xFFAAAAAA);
+        context.text(this.font, Component.translatable("servermanager.label.slots"), labelX, startY + spacing * 4 + 6, 0xFFAAAAAA);
 
         // Draw selection indicator around selected server type button
-        ButtonWidget selectedButton = switch (selectedType) {
+        Button selectedButton = switch (selectedType) {
             case PAPER -> paperButton;
             case PURPUR -> purpurButton;
             case FOLIA -> foliaButton;
@@ -255,11 +254,11 @@ public class CreateServerScreen extends Screen {
         }
 
         // Render name field
-        this.nameField.render(context, mouseX, mouseY, delta);
+        this.nameField.extractRenderState(context, mouseX, mouseY, delta);
     }
 
     @Override
-    public void close() {
-        this.client.setScreen(parent);
+    public void onClose() {
+        this.minecraft.gui.setScreen(parent);
     }
 }

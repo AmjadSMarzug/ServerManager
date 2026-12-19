@@ -26,14 +26,14 @@
 
 ## Requirements
 
-- Minecraft 1.21.11
-- Fabric Loader 0.18.0+
+- Minecraft 26.3
+- Fabric Loader 0.20.0+
 - Fabric API
-- Java 21+
+- Java 25+
 
 ## Installation
 
-1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 1.21.11
+1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.3
 2. Download and install [Fabric API](https://modrinth.com/mod/fabric-api)
 3. Download ServerManager and place it in your `mods` folder
 4. Launch Minecraft

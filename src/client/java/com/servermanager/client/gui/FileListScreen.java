@@ -2,18 +2,7 @@ package com.servermanager.client.gui;
 
 import com.servermanager.ServerManagerMod;
 import com.servermanager.config.ServerInstance;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,6 +11,17 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public class FileListScreen extends Screen {
     private final Screen parent;
@@ -29,22 +29,22 @@ public class FileListScreen extends Screen {
     private final Path currentPath;
 
     private FileListWidget fileList;
-    private ButtonWidget deleteButton;
-    private ButtonWidget editButton;
+    private Button deleteButton;
+    private Button editButton;
 
     // Input mode for creating/renaming files/folders
     private boolean isCreating = false;
     private boolean creatingFolder = false;
     private boolean isRenaming = false;
     private Path renamingPath = null;
-    private TextFieldWidget nameInput;
+    private EditBox nameInput;
 
     public FileListScreen(Screen parent, ServerInstance instance) {
         this(parent, instance, instance.getInstancePath());
     }
 
     public FileListScreen(Screen parent, ServerInstance instance, Path currentPath) {
-        super(Text.translatable("servermanager.files.title"));
+        super(Component.translatable("servermanager.files.title"));
         this.parent = parent;
         this.instance = instance;
         this.currentPath = currentPath;
@@ -55,9 +55,9 @@ public class FileListScreen extends Screen {
         int listWidth = this.width - 40;
         int listHeight = this.height - 95;  // More space for button area
 
-        this.fileList = new FileListWidget(this.client, listWidth, listHeight, 50, 24);
+        this.fileList = new FileListWidget(this.minecraft, listWidth, listHeight, 50, 24);
         this.fileList.setX(20);
-        this.addSelectableChild(this.fileList);
+        this.addWidget(this.fileList);
 
         refreshFileList();
 
@@ -65,18 +65,18 @@ public class FileListScreen extends Screen {
         Path instanceRoot = instance.getInstancePath();
         boolean canGoUp = !currentPath.equals(instanceRoot) && currentPath.startsWith(instanceRoot);
 
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.literal("← " + Text.translatable("servermanager.button.back").getString()),
+        this.addRenderableWidget(Button.builder(
+                Component.literal("← " + Component.translatable("servermanager.button.back").getString()),
                 button -> {
                     if (canGoUp) {
                         // Go to parent folder
-                        this.client.setScreen(new FileListScreen(parent, instance, currentPath.getParent()));
+                        this.minecraft.gui.setScreen(new FileListScreen(parent, instance, currentPath.getParent()));
                     } else {
                         // At root - go back to parent screen
-                        this.client.setScreen(parent);
+                        this.minecraft.gui.setScreen(parent);
                     }
                 }
-        ).dimensions(10, 5, 80, 20).build());
+        ).bounds(10, 5, 80, 20).build());
 
         // Button row at bottom
         int buttonY = this.height - 30;
@@ -86,39 +86,39 @@ public class FileListScreen extends Screen {
         int startX = (this.width - totalWidth) / 2;
 
         // + File button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.files.new_file"),
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.files.new_file"),
                 button -> startCreateFile()
-        ).dimensions(startX, buttonY, buttonWidth, 20).build());
+        ).bounds(startX, buttonY, buttonWidth, 20).build());
 
         // + Folder button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.files.new_folder"),
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.files.new_folder"),
                 button -> startCreateFolder()
-        ).dimensions(startX + buttonWidth + spacing, buttonY, buttonWidth, 20).build());
+        ).bounds(startX + buttonWidth + spacing, buttonY, buttonWidth, 20).build());
 
         // Rename button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.files.rename"),
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.files.rename"),
                 button -> startRename()
-        ).dimensions(startX + (buttonWidth + spacing) * 2, buttonY, buttonWidth, 20).build());
+        ).bounds(startX + (buttonWidth + spacing) * 2, buttonY, buttonWidth, 20).build());
 
         // Edit button
-        this.editButton = ButtonWidget.builder(
-                Text.translatable("servermanager.files.edit"),
+        this.editButton = Button.builder(
+                Component.translatable("servermanager.files.edit"),
                 button -> openSelectedFile()
-        ).dimensions(startX + (buttonWidth + spacing) * 3, buttonY, buttonWidth, 20).build();
-        this.addDrawableChild(this.editButton);
+        ).bounds(startX + (buttonWidth + spacing) * 3, buttonY, buttonWidth, 20).build();
+        this.addRenderableWidget(this.editButton);
 
         // Delete button
-        this.deleteButton = ButtonWidget.builder(
-                Text.translatable("servermanager.button.delete"),
+        this.deleteButton = Button.builder(
+                Component.translatable("servermanager.button.delete"),
                 button -> deleteSelected()
-        ).dimensions(startX + (buttonWidth + spacing) * 4, buttonY, buttonWidth, 20).build();
-        this.addDrawableChild(this.deleteButton);
+        ).bounds(startX + (buttonWidth + spacing) * 4, buttonY, buttonWidth, 20).build();
+        this.addRenderableWidget(this.deleteButton);
 
         // Name input field (hidden initially)
-        this.nameInput = new TextFieldWidget(this.textRenderer, this.width / 2 - 100, this.height / 2 - 10, 200, 20, Text.literal("Name"));
+        this.nameInput = new EditBox(this.font, this.width / 2 - 100, this.height / 2 - 10, 200, 20, Component.literal("Name"));
         this.nameInput.setMaxLength(64);
         this.nameInput.setVisible(false);
     }
@@ -148,7 +148,7 @@ public class FileListScreen extends Screen {
     }
 
     private void openSelectedFile() {
-        FileListWidget.FileEntry entry = fileList.getSelectedOrNull();
+        FileListWidget.FileEntry entry = fileList.getSelected();
         if (entry == null) return;
         openEntry(entry);
     }
@@ -157,46 +157,46 @@ public class FileListScreen extends Screen {
         Path path = entry.getPath();
         if (Files.isDirectory(path)) {
             // Navigate into directory
-            this.client.setScreen(new FileListScreen(parent, instance, path));
+            this.minecraft.gui.setScreen(new FileListScreen(parent, instance, path));
         } else if (isEditableFile(path)) {
             // Open in editor
-            this.client.setScreen(new ConfigEditorScreen(this, path));
+            this.minecraft.gui.setScreen(new ConfigEditorScreen(this, path));
         }
     }
 
     private void startCreateFile() {
         isCreating = true;
         creatingFolder = false;
-        nameInput.setText("new_file.txt");
+        nameInput.setValue("new_file.txt");
         nameInput.setVisible(true);
         nameInput.setFocused(true);
-        this.addSelectableChild(nameInput);
+        this.addWidget(nameInput);
     }
 
     private void startCreateFolder() {
         isCreating = true;
         creatingFolder = true;
-        nameInput.setText("new_folder");
+        nameInput.setValue("new_folder");
         nameInput.setVisible(true);
         nameInput.setFocused(true);
-        this.addSelectableChild(nameInput);
+        this.addWidget(nameInput);
     }
 
     private void startRename() {
-        FileListWidget.FileEntry entry = fileList.getSelectedOrNull();
+        FileListWidget.FileEntry entry = fileList.getSelected();
         if (entry == null) return;
 
         isCreating = true;
         isRenaming = true;
         renamingPath = entry.getPath();
-        nameInput.setText(renamingPath.getFileName().toString());
+        nameInput.setValue(renamingPath.getFileName().toString());
         nameInput.setVisible(true);
         nameInput.setFocused(true);
-        this.addSelectableChild(nameInput);
+        this.addWidget(nameInput);
     }
 
     private void confirmCreate() {
-        String name = nameInput.getText().trim();
+        String name = nameInput.getValue().trim();
         if (name.isEmpty()) {
             cancelCreate();
             return;
@@ -230,18 +230,18 @@ public class FileListScreen extends Screen {
         renamingPath = null;
         creatingFolder = false;
         nameInput.setVisible(false);
-        this.remove(nameInput);
+        this.removeWidget(nameInput);
     }
 
     private void deleteSelected() {
-        FileListWidget.FileEntry entry = fileList.getSelectedOrNull();
+        FileListWidget.FileEntry entry = fileList.getSelected();
         if (entry == null) return;
 
         Path path = entry.getPath();
         String name = path.getFileName().toString();
         boolean isDir = Files.isDirectory(path);
 
-        this.client.setScreen(new ConfirmScreen(
+        this.minecraft.gui.setScreen(new ConfirmScreen(
             confirmed -> {
                 if (confirmed) {
                     try {
@@ -256,10 +256,10 @@ public class FileListScreen extends Screen {
                         ServerManagerMod.LOGGER.error("Failed to delete: {}", path, e);
                     }
                 }
-                this.client.setScreen(this);
+                this.minecraft.gui.setScreen(this);
             },
-            Text.translatable(isDir ? "servermanager.confirm.delete_folder" : "servermanager.confirm.delete_file"),
-            Text.translatable("servermanager.confirm.delete_message", name)
+            Component.translatable(isDir ? "servermanager.confirm.delete_folder" : "servermanager.confirm.delete_file"),
+            Component.translatable("servermanager.confirm.delete_message", name)
         ));
     }
 
@@ -289,7 +289,7 @@ public class FileListScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean handled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
         if (isCreating) {
             // Nur Input-Feld-Klicks verarbeiten wenn Modal offen
             if (nameInput.isMouseOver(click.x(), click.y())) {
@@ -302,13 +302,13 @@ public class FileListScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
+    public boolean keyPressed(KeyEvent input) {
         if (isCreating) {
-            if (input.key() == GLFW.GLFW_KEY_ENTER || input.key() == GLFW.GLFW_KEY_KP_ENTER) {
+            if (input.key() == InputConstants.KEY_RETURN || input.key() == InputConstants.KEY_NUMPADENTER) {
                 confirmCreate();
                 return true;
             }
-            if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
+            if (input.key() == InputConstants.KEY_ESCAPE) {
                 cancelCreate();
                 return true;
             }
@@ -319,7 +319,7 @@ public class FileListScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(CharInput input) {
+    public boolean charTyped(CharacterEvent input) {
         if (isCreating) {
             return nameInput.charTyped(input);
         }
@@ -327,7 +327,7 @@ public class FileListScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+    public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
         if (isCreating) {
             return nameInput.mouseDragged(click, deltaX, deltaY);
         }
@@ -335,7 +335,7 @@ public class FileListScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(Click click) {
+    public boolean mouseReleased(MouseButtonEvent click) {
         if (isCreating) {
             return nameInput.mouseReleased(click);
         }
@@ -343,20 +343,20 @@ public class FileListScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 10, 0xFFFFFFFF);
 
         // Current path
         Path instanceRoot = instance.getInstancePath();
         String relativePath = instanceRoot.relativize(currentPath).toString();
         if (relativePath.isEmpty()) relativePath = "/";
-        context.drawCenteredTextWithShadow(this.textRenderer, relativePath, this.width / 2, 25, 0xFFAAAAAA);
+        context.centeredText(this.font, relativePath, this.width / 2, 25, 0xFFAAAAAA);
 
         // Render file list
-        this.fileList.render(context, mouseX, mouseY, delta);
+        this.fileList.extractRenderState(context, mouseX, mouseY, delta);
 
         // Draw create dialog overlay
         if (isCreating) {
@@ -374,29 +374,29 @@ public class FileListScreen extends Screen {
 
             // Title
             String titleKey = isRenaming ? "servermanager.dialog.rename" : (creatingFolder ? "servermanager.dialog.create_folder" : "servermanager.dialog.create_file");
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable(titleKey), this.width / 2, dialogY + 10, 0xFFFFFFFF);
+            context.centeredText(this.font, Component.translatable(titleKey), this.width / 2, dialogY + 10, 0xFFFFFFFF);
 
             // Hint
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.translatable("servermanager.dialog.hint"),
+            context.centeredText(this.font, Component.translatable("servermanager.dialog.hint"),
                     this.width / 2, dialogY + dialogHeight - 15, 0xFF666666);
 
             // Render input field
-            this.nameInput.render(context, mouseX, mouseY, delta);
+            this.nameInput.extractRenderState(context, mouseX, mouseY, delta);
         }
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         if (isCreating) {
             cancelCreate();
             return;
         }
-        this.client.setScreen(parent);
+        this.minecraft.gui.setScreen(parent);
     }
 
-    public static class FileListWidget extends AlwaysSelectedEntryListWidget<FileListWidget.FileEntry> {
+    public static class FileListWidget extends ObjectSelectionList<FileListWidget.FileEntry> {
 
-        public FileListWidget(MinecraftClient client, int width, int height, int y, int itemHeight) {
+        public FileListWidget(Minecraft client, int width, int height, int y, int itemHeight) {
             super(client, width, height, y, itemHeight);
         }
 
@@ -414,7 +414,7 @@ public class FileListScreen extends Screen {
             return this.width - 20;
         }
 
-        public static class FileEntry extends AlwaysSelectedEntryListWidget.Entry<FileEntry> {
+        public static class FileEntry extends ObjectSelectionList.Entry<FileEntry> {
             private final Path path;
             private final FileListScreen parent;
             private final boolean isDirectory;
@@ -429,7 +429,7 @@ public class FileListScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(Click click, boolean handled) {
+            public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
                 if (click.button() == 0) {
                     long now = System.currentTimeMillis();
                     if (now - lastClickTime < 250) {
@@ -446,8 +446,8 @@ public class FileListScreen extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
-                MinecraftClient client = MinecraftClient.getInstance();
+            public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                Minecraft client = Minecraft.getInstance();
 
                 int x = this.getContentX();
                 int y = this.getContentY();
@@ -461,15 +461,15 @@ public class FileListScreen extends Screen {
                     color = 0xFF888888;
                 }
 
-                context.drawTextWithShadow(client.textRenderer, prefix + displayName, x, y + 4, color);
+                context.text(client.font, prefix + displayName, x, y + 4, color);
 
                 // File size for files
                 if (!isDirectory) {
                     try {
                         long size = Files.size(path);
                         String sizeStr = formatFileSize(size);
-                        int sizeX = x + parent.fileList.getRowWidth() - client.textRenderer.getWidth(sizeStr) - 10;
-                        context.drawTextWithShadow(client.textRenderer, sizeStr, sizeX, y + 4, 0xFF888888);
+                        int sizeX = x + parent.fileList.getRowWidth() - client.font.width(sizeStr) - 10;
+                        context.text(client.font, sizeStr, sizeX, y + 4, 0xFF888888);
                     } catch (IOException ignored) {}
                 }
             }
@@ -481,8 +481,8 @@ public class FileListScreen extends Screen {
             }
 
             @Override
-            public Text getNarration() {
-                return Text.literal(displayName);
+            public Component getNarration() {
+                return Component.literal(displayName);
             }
 
             // mouseClicked is handled by the parent list widget

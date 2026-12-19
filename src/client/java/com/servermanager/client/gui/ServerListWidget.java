@@ -2,18 +2,18 @@ package com.servermanager.client.gui;
 
 import com.servermanager.ServerManagerMod;
 import com.servermanager.config.ServerInstance;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
-public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWidget.ServerEntry> {
+public class ServerListWidget extends ObjectSelectionList<ServerListWidget.ServerEntry> {
     private final ServerSelectScreen parent;
 
-    public ServerListWidget(MinecraftClient client, int width, int height, int y, int itemHeight, ServerSelectScreen parent) {
+    public ServerListWidget(Minecraft client, int width, int height, int y, int itemHeight, ServerSelectScreen parent) {
         super(client, width, height, y, itemHeight);
         this.parent = parent;
     }
@@ -33,11 +33,11 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
     }
 
     @Override
-    protected int getScrollbarX() {
+    protected int scrollBarX() {
         return this.getX() + this.width - 6;
     }
 
-    public static class ServerEntry extends AlwaysSelectedEntryListWidget.Entry<ServerEntry> {
+    public static class ServerEntry extends ObjectSelectionList.Entry<ServerEntry> {
         private final ServerInstance instance;
         private final ServerSelectScreen parent;
         private int entryIndex = 0;
@@ -71,8 +71,8 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
         }
 
         @Override
-        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
-            MinecraftClient client = MinecraftClient.getInstance();
+        public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            Minecraft client = Minecraft.getInstance();
 
             // Use the Entry's built-in position fields (set by the framework in MC 1.21.11+)
             int x = this.getContentX();
@@ -81,15 +81,15 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
             int entryWidth = listWidget != null ? listWidget.getRowWidth() : 200;
 
             // Server name
-            context.drawTextWithShadow(client.textRenderer, instance.getName(), x, y + 2, 0xFFFFFFFF);
+            context.text(client.font, instance.getName(), x, y + 2, 0xFFFFFFFF);
 
             // Server type and version
             String typeInfo = instance.getType().getDisplayName() + " " + instance.getMcVersion();
-            context.drawTextWithShadow(client.textRenderer, typeInfo, x, y + 13, 0xFFAAAAAA);
+            context.text(client.font, typeInfo, x, y + 13, 0xFFAAAAAA);
 
             // Port info
-            Text portInfo = Text.translatable("servermanager.server.port", instance.getPort());
-            context.drawTextWithShadow(client.textRenderer, portInfo, x, y + 24, 0xFF888888);
+            Component portInfo = Component.translatable("servermanager.server.port", instance.getPort());
+            context.text(client.font, portInfo, x, y + 24, 0xFF888888);
 
             // Check server status
             boolean isRunning = ServerManagerMod.getInstance().getServerManager().isRunning(instance.getId());
@@ -101,8 +101,8 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
 
             // Join button (text) - only when running AND not starting
             if (isRunning && !isStarting) {
-                Text joinText = Text.translatable("servermanager.button.join");
-                joinButtonWidth = client.textRenderer.getWidth(joinText) + 8;
+                Component joinText = Component.translatable("servermanager.button.join");
+                joinButtonWidth = client.font.width(joinText) + 8;
                 joinButtonX = btnX - joinButtonWidth - 4;
                 boolean hoveringJoin = mouseX >= joinButtonX && mouseX <= joinButtonX + joinButtonWidth &&
                                        mouseY >= buttonY - 2 && mouseY <= buttonY + BUTTON_SIZE + 2;
@@ -110,7 +110,7 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
                 // Draw button background
                 context.fill(joinButtonX - 2, buttonY - 2, joinButtonX + joinButtonWidth, buttonY + BUTTON_SIZE,
                             hoveringJoin ? 0xFF335533 : 0xFF223322);
-                context.drawTextWithShadow(client.textRenderer, joinText, joinButtonX + 2, buttonY, joinColor);
+                context.text(client.font, joinText, joinButtonX + 2, buttonY, joinColor);
             } else {
                 joinButtonX = -1;
                 joinButtonWidth = 0;
@@ -123,7 +123,7 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
                                         mouseY >= buttonY && mouseY <= buttonY + BUTTON_SIZE;
                 int startColor = isStarting ? 0xFFFFFF55 : (hoveringStart ? 0xFFFFFFFF : 0xFFCCCCCC);
                 String startIcon = isStarting ? "\uE004" : "\uE000";
-                context.drawTextWithShadow(client.textRenderer, startIcon, startButtonX, buttonY, startColor);
+                context.text(client.font, startIcon, startButtonX, buttonY, startColor);
             }
 
             // Stop button (■) - only when running
@@ -133,7 +133,7 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
                 boolean hoveringStop = mouseX >= stopButtonX && mouseX <= stopButtonX + BUTTON_SIZE &&
                                        mouseY >= buttonY && mouseY <= buttonY + BUTTON_SIZE;
                 int stopColor = hoveringStop ? 0xFFFFFFFF : 0xFFCCCCCC;
-                context.drawTextWithShadow(client.textRenderer, "\uE001", stopButtonX, buttonY, stopColor);
+                context.text(client.font, "\uE001", stopButtonX, buttonY, stopColor);
             }
 
             // Edit button
@@ -142,7 +142,7 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
             boolean hoveringEdit = mouseX >= editButtonX && mouseX <= editButtonX + BUTTON_SIZE &&
                                    mouseY >= buttonY && mouseY <= buttonY + BUTTON_SIZE;
             int editColor = hoveringEdit ? 0xFFFFFFFF : 0xFFCCCCCC;
-            context.drawTextWithShadow(client.textRenderer, "\uE002", editButtonX, buttonY, editColor);
+            context.text(client.font, "\uE002", editButtonX, buttonY, editColor);
 
             // Delete icon (same row as other buttons)
             btnX += 18;
@@ -151,22 +151,22 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
             boolean hoveringDelete = mouseX >= deleteIconX && mouseX <= deleteIconX + DELETE_ICON_SIZE &&
                                      mouseY >= deleteIconY && mouseY <= deleteIconY + DELETE_ICON_SIZE;
             int deleteColor = hoveringDelete ? 0xFFFFFFFF : 0xFFCCCCCC;
-            context.drawTextWithShadow(client.textRenderer, "\uE003", deleteIconX, deleteIconY, deleteColor);
+            context.text(client.font, "\uE003", deleteIconX, deleteIconY, deleteColor);
 
             // Status text (left of join button if visible, otherwise left of action buttons) - same line as buttons
-            Text statusText = getStatusText();
-            int statusWidth = client.textRenderer.getWidth(statusText);
+            Component statusText = getStatusText();
+            int statusWidth = client.font.width(statusText);
             int statusX = (joinButtonX >= 0) ? joinButtonX - statusWidth - 8 : x + entryWidth - 95 - statusWidth;
-            context.drawTextWithShadow(client.textRenderer, statusText, statusX, buttonY, getStatusColor());
+            context.text(client.font, statusText, statusX, buttonY, getStatusColor());
         }
 
-        private Text getStatusText() {
+        private Component getStatusText() {
             return switch (instance.getStatus()) {
-                case RUNNING -> Text.translatable("servermanager.status.running");
-                case STARTING -> Text.translatable("servermanager.status.starting");
-                case STOPPING -> Text.translatable("servermanager.status.stopping");
-                case ERROR -> Text.translatable("servermanager.status.error").formatted(Formatting.RED);
-                default -> Text.translatable("servermanager.status.stopped");
+                case RUNNING -> Component.translatable("servermanager.status.running");
+                case STARTING -> Component.translatable("servermanager.status.starting");
+                case STOPPING -> Component.translatable("servermanager.status.stopping");
+                case ERROR -> Component.translatable("servermanager.status.error").withStyle(ChatFormatting.RED);
+                default -> Component.translatable("servermanager.status.stopped");
             };
         }
 
@@ -180,7 +180,7 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
         }
 
         @Override
-        public boolean mouseClicked(Click click, boolean handled) {
+        public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
             if (click.button() == 0) {
                 double mouseX = click.x();
                 double mouseY = click.y();
@@ -189,16 +189,16 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
                 if (mouseX >= deleteIconX && mouseX <= deleteIconX + DELETE_ICON_SIZE &&
                     mouseY >= deleteIconY && mouseY <= deleteIconY + DELETE_ICON_SIZE) {
                     // Show confirmation dialog
-                    MinecraftClient.getInstance().setScreen(
+                    Minecraft.getInstance().gui.setScreen(
                         new ConfirmScreen(
                             confirmed -> {
                                 if (confirmed) {
                                     parent.deleteServer(instance);
                                 }
-                                MinecraftClient.getInstance().setScreen(parent);
+                                Minecraft.getInstance().gui.setScreen(parent);
                             },
-                            Text.translatable("servermanager.confirm.delete_server"),
-                            Text.translatable("servermanager.confirm.delete_message", instance.getName())
+                            Component.translatable("servermanager.confirm.delete_server"),
+                            Component.translatable("servermanager.confirm.delete_message", instance.getName())
                         )
                     );
                     return true;
@@ -252,8 +252,8 @@ public class ServerListWidget extends AlwaysSelectedEntryListWidget<ServerListWi
         }
 
         @Override
-        public Text getNarration() {
-            return Text.literal(instance.getName());
+        public Component getNarration() {
+            return Component.literal(instance.getName());
         }
     }
 }

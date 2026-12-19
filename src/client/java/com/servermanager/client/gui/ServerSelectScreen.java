@@ -4,20 +4,19 @@ import com.servermanager.ServerManagerMod;
 import com.servermanager.config.ServerInstance;
 import com.servermanager.download.DownloadManager;
 import com.servermanager.server.ServerManager;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-
 import java.nio.file.Files;
 import java.util.List;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public class ServerSelectScreen extends Screen {
     private final Screen parent;
     private ServerListWidget serverList;
 
     public ServerSelectScreen(Screen parent) {
-        super(Text.translatable("servermanager.screen.server_select"));
+        super(Component.translatable("servermanager.screen.server_select"));
         this.parent = parent;
     }
 
@@ -35,9 +34,9 @@ public class ServerSelectScreen extends Screen {
         int listHeight = this.height - 100;
 
         // Server list (increased item height for action buttons)
-        this.serverList = new ServerListWidget(this.client, listWidth, listHeight, 32, 42, this);
+        this.serverList = new ServerListWidget(this.minecraft, listWidth, listHeight, 32, 42, this);
         this.serverList.setX(25);
-        this.addSelectableChild(this.serverList);
+        this.addWidget(this.serverList);
 
         // Refresh list
         refreshServerList();
@@ -50,22 +49,22 @@ public class ServerSelectScreen extends Screen {
         int startX = (this.width - totalWidth) / 2;
 
         // Create new server button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.create"),
-                button -> this.client.setScreen(new CreateServerScreen(this))
-        ).dimensions(startX, buttonY, buttonWidth, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.create"),
+                button -> this.minecraft.gui.setScreen(new CreateServerScreen(this))
+        ).bounds(startX, buttonY, buttonWidth, 20).build());
 
         // Back button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.back"),
-                button -> this.client.setScreen(parent)
-        ).dimensions(startX + buttonWidth + spacing, buttonY, buttonWidth, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.back"),
+                button -> this.minecraft.gui.setScreen(parent)
+        ).bounds(startX + buttonWidth + spacing, buttonY, buttonWidth, 20).build());
     }
 
     public void refreshServerList() {
         // Save current selection
         String selectedId = null;
-        ServerListWidget.ServerEntry currentSelected = serverList.getSelectedOrNull();
+        ServerListWidget.ServerEntry currentSelected = serverList.getSelected();
         if (currentSelected != null) {
             selectedId = currentSelected.getInstance().getId();
         }
@@ -103,7 +102,7 @@ public class ServerSelectScreen extends Screen {
         // Check if server JAR exists
         if (!Files.exists(instance.getServerJar())) {
             // Need to download first - after download user can start manually
-            this.client.setScreen(new DownloadProgressScreen(this, instance));
+            this.minecraft.gui.setScreen(new DownloadProgressScreen(this, instance));
             return;
         }
 
@@ -118,8 +117,8 @@ public class ServerSelectScreen extends Screen {
 
         manager.startServer(instance.getId(), () -> {
             // Server is ready, connect
-            if (this.client != null) {
-                this.client.execute(() -> connectToServer(instance));
+            if (this.minecraft != null) {
+                this.minecraft.execute(() -> connectToServer(instance));
             }
         });
 
@@ -130,17 +129,17 @@ public class ServerSelectScreen extends Screen {
     }
 
     private void connectToServer(ServerInstance instance) {
-        if (this.client != null) {
+        if (this.minecraft != null) {
             // Connect to localhost:port
-            net.minecraft.client.network.ServerInfo serverInfo = new net.minecraft.client.network.ServerInfo(
+            net.minecraft.client.multiplayer.ServerData serverInfo = new net.minecraft.client.multiplayer.ServerData(
                     instance.getName(),
                     "localhost:" + instance.getPort(),
-                    net.minecraft.client.network.ServerInfo.ServerType.OTHER
+                    net.minecraft.client.multiplayer.ServerData.Type.OTHER
             );
-            net.minecraft.client.gui.screen.multiplayer.ConnectScreen.connect(
+            net.minecraft.client.gui.screens.ConnectScreen.startConnecting(
                     this,
-                    this.client,
-                    net.minecraft.client.network.ServerAddress.parse(serverInfo.address),
+                    this.minecraft,
+                    net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(serverInfo.ip),
                     serverInfo,
                     false,
                     null
@@ -162,7 +161,7 @@ public class ServerSelectScreen extends Screen {
     }
 
     public void openSettings(ServerInstance instance) {
-        this.client.setScreen(new ServerSettingsScreen(this, instance));
+        this.minecraft.gui.setScreen(new ServerSettingsScreen(this, instance));
     }
 
     public void deleteServer(ServerInstance instance) {
@@ -185,18 +184,18 @@ public class ServerSelectScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 15, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
 
         // Render server list
-        this.serverList.render(context, mouseX, mouseY, delta);
+        this.serverList.extractRenderState(context, mouseX, mouseY, delta);
     }
 
     @Override
-    public void close() {
-        this.client.setScreen(parent);
+    public void onClose() {
+        this.minecraft.gui.setScreen(parent);
     }
 }

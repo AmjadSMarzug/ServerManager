@@ -2,10 +2,10 @@ package com.servermanager.client.gui;
 
 import com.servermanager.config.ServerInstance;
 import com.servermanager.download.DownloadManager;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public class DownloadProgressScreen extends Screen {
     private final Screen parent;
@@ -18,7 +18,7 @@ public class DownloadProgressScreen extends Screen {
     private boolean error = false;
 
     public DownloadProgressScreen(Screen parent, ServerInstance instance) {
-        super(Text.translatable("servermanager.status.downloading"));
+        super(Component.translatable("servermanager.status.downloading"));
         this.parent = parent;
         this.instance = instance;
     }
@@ -26,10 +26,10 @@ public class DownloadProgressScreen extends Screen {
     @Override
     protected void init() {
         // Cancel button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.back"),
-                button -> this.client.setScreen(parent)
-        ).dimensions(this.width / 2 - 50, this.height - 52, 100, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.back"),
+                button -> this.minecraft.gui.setScreen(parent)
+        ).bounds(this.width / 2 - 50, this.height - 52, 100, 20).build());
 
         // Start download
         if (!downloading) {
@@ -43,8 +43,8 @@ public class DownloadProgressScreen extends Screen {
 
         DownloadManager.downloadServer(instance, progress -> {
             // UI updates müssen auf dem Render-Thread passieren!
-            if (this.client != null) {
-                this.client.execute(() -> {
+            if (this.minecraft != null) {
+                this.minecraft.execute(() -> {
                     this.progress = progress.getPercent();
                     this.statusText = progress.status();
 
@@ -54,8 +54,8 @@ public class DownloadProgressScreen extends Screen {
                 });
             }
         }).thenAccept(success -> {
-            if (this.client != null) {
-                this.client.execute(() -> {
+            if (this.minecraft != null) {
+                this.minecraft.execute(() -> {
                     if (success) {
                         this.complete = true;
                         this.statusText = "Download complete!";
@@ -68,7 +68,7 @@ public class DownloadProgressScreen extends Screen {
                         // Get grandparent screen and create new ServerSelectScreen to start server
                         Screen grandParent = parent instanceof ServerSelectScreen sss ? sss.getParent() : parent;
                         ServerSelectScreen selectScreen = new ServerSelectScreen(grandParent);
-                        this.client.setScreen(selectScreen);
+                        this.minecraft.gui.setScreen(selectScreen);
                         selectScreen.startServer(instance);
                     } else {
                         this.error = true;
@@ -80,17 +80,17 @@ public class DownloadProgressScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         int centerX = this.width / 2;
         int centerY = this.height / 2;
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, centerX, centerY - 40, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, centerX, centerY - 40, 0xFFFFFFFF);
 
         // Server name
-        context.drawCenteredTextWithShadow(this.textRenderer,
+        context.centeredText(this.font,
                 instance.getType().getDisplayName() + " " + instance.getMcVersion(),
                 centerX, centerY - 25, 0xFFAAAAAA);
 
@@ -122,15 +122,15 @@ public class DownloadProgressScreen extends Screen {
 
         // Progress text
         String progressText = progress >= 0 ? progress + "%" : "Downloading...";
-        context.drawCenteredTextWithShadow(this.textRenderer, progressText, centerX, barY + barHeight + 5, 0xFFFFFFFF);
+        context.centeredText(this.font, progressText, centerX, barY + barHeight + 5, 0xFFFFFFFF);
 
         // Status text
-        context.drawCenteredTextWithShadow(this.textRenderer, statusText, centerX, barY + barHeight + 20,
+        context.centeredText(this.font, statusText, centerX, barY + barHeight + 20,
                 error ? 0xFFFF5555 : 0xFFAAAAAA);
     }
 
     @Override
-    public void close() {
-        this.client.setScreen(parent);
+    public void onClose() {
+        this.minecraft.gui.setScreen(parent);
     }
 }

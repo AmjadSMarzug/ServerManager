@@ -3,18 +3,18 @@ package com.servermanager.client.gui;
 import com.servermanager.ServerManagerMod;
 import com.servermanager.config.ServerInstance;
 import com.servermanager.server.EmbeddedServer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public class ConsoleScreen extends Screen {
     private final Screen parent;
@@ -22,7 +22,7 @@ public class ConsoleScreen extends Screen {
 
     private final List<String> consoleLines = new ArrayList<>();
     private Consumer<String> consoleListener;
-    private TextFieldWidget commandInput;
+    private EditBox commandInput;
 
     private int scrollOffset = 0;
     private int maxVisibleLines = 20;
@@ -35,7 +35,7 @@ public class ConsoleScreen extends Screen {
     private boolean isSelecting = false;
 
     public ConsoleScreen(Screen parent, ServerInstance instance) {
-        super(Text.literal("Console: " + instance.getName()));
+        super(Component.literal("Console: " + instance.getName()));
         this.parent = parent;
         this.instance = instance;
     }
@@ -49,26 +49,26 @@ public class ConsoleScreen extends Screen {
         maxVisibleLines = (consoleBottom - consoleTop) / lineHeight;
 
         // Command input field
-        this.commandInput = new TextFieldWidget(
-            this.textRenderer,
+        this.commandInput = new EditBox(
+            this.font,
             10, this.height - 50, this.width - 130, 20,
-            Text.literal("Command")
+            Component.literal("Command")
         );
         this.commandInput.setMaxLength(256);
-        this.commandInput.setChangedListener(s -> {});
-        this.addSelectableChild(this.commandInput);
+        this.commandInput.setResponder(s -> {});
+        this.addWidget(this.commandInput);
 
         // Send button
-        this.addDrawableChild(ButtonWidget.builder(
-            Text.literal("Send"),
+        this.addRenderableWidget(Button.builder(
+            Component.literal("Send"),
             button -> sendCommand()
-        ).dimensions(this.width - 115, this.height - 50, 50, 20).build());
+        ).bounds(this.width - 115, this.height - 50, 50, 20).build());
 
         // Back button
-        this.addDrawableChild(ButtonWidget.builder(
-            Text.translatable("servermanager.button.back"),
-            button -> this.client.setScreen(parent)
-        ).dimensions(this.width - 60, this.height - 50, 50, 20).build());
+        this.addRenderableWidget(Button.builder(
+            Component.translatable("servermanager.button.back"),
+            button -> this.minecraft.gui.setScreen(parent)
+        ).bounds(this.width - 60, this.height - 50, 50, 20).build());
 
         // Load existing console buffer
         EmbeddedServer server = ServerManagerMod.getInstance().getServerManager().getServer(instance.getId());
@@ -77,8 +77,8 @@ public class ConsoleScreen extends Screen {
 
             // Register listener for new lines
             consoleListener = line -> {
-                if (this.client != null) {
-                    this.client.execute(() -> {
+                if (this.minecraft != null) {
+                    this.minecraft.execute(() -> {
                         consoleLines.add(line);
                         // Auto-scroll if at bottom
                         int maxScroll = Math.max(0, consoleLines.size() - maxVisibleLines);
@@ -99,7 +99,7 @@ public class ConsoleScreen extends Screen {
     }
 
     private void sendCommand() {
-        String command = commandInput.getText().trim();
+        String command = commandInput.getValue().trim();
         if (command.isEmpty()) return;
 
         EmbeddedServer server = ServerManagerMod.getInstance().getServerManager().getServer(instance.getId());
@@ -107,7 +107,7 @@ public class ConsoleScreen extends Screen {
             server.sendCommand(command);
         }
 
-        commandInput.setText("");
+        commandInput.setValue("");
     }
 
     private boolean enterWasPressed = false;
@@ -117,9 +117,9 @@ public class ConsoleScreen extends Screen {
         super.tick();
 
         // Check for Enter key press while text field is focused
-        if (this.client != null && commandInput.isFocused()) {
-            boolean enterPressed = GLFW.glfwGetKey(this.client.getWindow().getHandle(), GLFW.GLFW_KEY_ENTER) == GLFW.GLFW_PRESS ||
-                                   GLFW.glfwGetKey(this.client.getWindow().getHandle(), GLFW.GLFW_KEY_KP_ENTER) == GLFW.GLFW_PRESS;
+        if (this.minecraft != null && commandInput.isFocused()) {
+            boolean enterPressed = InputConstants.isKeyDown(InputConstants.KEY_RETURN) ||
+                                   InputConstants.isKeyDown(InputConstants.KEY_NUMPADENTER);
             if (enterPressed && !enterWasPressed) {
                 sendCommand();
             }
@@ -174,7 +174,7 @@ public class ConsoleScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean handled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.button();
@@ -213,7 +213,7 @@ public class ConsoleScreen extends Screen {
 
         int totalWidth = 0;
         for (int i = 0; i < line.length(); i++) {
-            int charWidth = this.textRenderer.getWidth(String.valueOf(line.charAt(i)));
+            int charWidth = this.font.width(String.valueOf(line.charAt(i)));
             if (totalWidth + charWidth / 2 > xOffset) {
                 return i;
             }
@@ -223,7 +223,7 @@ public class ConsoleScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+    public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.button();
@@ -247,7 +247,7 @@ public class ConsoleScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(Click click) {
+    public boolean mouseReleased(MouseButtonEvent click) {
         if (click.button() == 0) {
             isSelecting = false;
         }
@@ -255,12 +255,12 @@ public class ConsoleScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
+    public boolean keyPressed(KeyEvent input) {
         int keyCode = input.key();
         int modifiers = input.modifiers();
 
         // Ctrl+C to copy console selection - works even with input focused
-        if (keyCode == GLFW.GLFW_KEY_C && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+        if (keyCode == InputConstants.KEY_C && (modifiers & InputConstants.MOD_CONTROL) != 0) {
             if (selectionStartLine >= 0 && selectionEndLine >= 0) {
                 copySelection();
                 return true;
@@ -272,7 +272,7 @@ public class ConsoleScreen extends Screen {
             return super.keyPressed(input);
         }
         // Ctrl+A to select all console lines (only when input not focused)
-        if (keyCode == GLFW.GLFW_KEY_A && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+        if (keyCode == InputConstants.KEY_A && (modifiers & InputConstants.MOD_CONTROL) != 0) {
             if (!consoleLines.isEmpty()) {
                 selectionStartLine = 0;
                 selectionStartCol = 0;
@@ -327,17 +327,17 @@ public class ConsoleScreen extends Screen {
             }
         }
 
-        if (this.client != null && sb.length() > 0) {
-            this.client.keyboard.setClipboard(sb.toString());
+        if (this.minecraft != null && sb.length() > 0) {
+            this.minecraft.keyboardHandler.setClipboard(sb.toString());
         }
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 10, 0xFFFFFFFF);
 
         // Console background
         int consoleLeft = 10;
@@ -375,22 +375,22 @@ public class ConsoleScreen extends Screen {
 
                 if (i >= startLine && i <= endLine) {
                     int highlightStartX = consoleLeft + 5;
-                    int highlightEndX = consoleLeft + 5 + this.textRenderer.getWidth(line);
+                    int highlightEndX = consoleLeft + 5 + this.font.width(line);
 
                     if (i == startLine && i == endLine) {
                         // Single line - highlight from startCol to endCol
                         String before = line.substring(0, Math.min(startCol, line.length()));
                         String selected = line.substring(Math.min(startCol, line.length()), Math.min(endCol, line.length()));
-                        highlightStartX = consoleLeft + 5 + this.textRenderer.getWidth(before);
-                        highlightEndX = highlightStartX + this.textRenderer.getWidth(selected);
+                        highlightStartX = consoleLeft + 5 + this.font.width(before);
+                        highlightEndX = highlightStartX + this.font.width(selected);
                     } else if (i == startLine) {
                         // First line - highlight from startCol to end
                         String before = line.substring(0, Math.min(startCol, line.length()));
-                        highlightStartX = consoleLeft + 5 + this.textRenderer.getWidth(before);
+                        highlightStartX = consoleLeft + 5 + this.font.width(before);
                     } else if (i == endLine) {
                         // Last line - highlight from start to endCol
                         String selected = line.substring(0, Math.min(endCol, line.length()));
-                        highlightEndX = consoleLeft + 5 + this.textRenderer.getWidth(selected);
+                        highlightEndX = consoleLeft + 5 + this.font.width(selected);
                     }
                     // Middle lines use full line width (default values)
 
@@ -413,14 +413,14 @@ public class ConsoleScreen extends Screen {
             // Truncate long lines
             String displayLine = line;
             int maxWidth = consoleRight - consoleLeft - 15;
-            if (this.textRenderer.getWidth(displayLine) > maxWidth) {
-                while (this.textRenderer.getWidth(displayLine + "...") > maxWidth && displayLine.length() > 0) {
+            if (this.font.width(displayLine) > maxWidth) {
+                while (this.font.width(displayLine + "...") > maxWidth && displayLine.length() > 0) {
                     displayLine = displayLine.substring(0, displayLine.length() - 1);
                 }
                 displayLine += "...";
             }
 
-            context.drawTextWithShadow(this.textRenderer, displayLine, consoleLeft + 5, y, color);
+            context.text(this.font, displayLine, consoleLeft + 5, y, color);
             y += lineHeight;
         }
 
@@ -436,17 +436,17 @@ public class ConsoleScreen extends Screen {
         }
 
         // Command input
-        this.commandInput.render(context, mouseX, mouseY, delta);
+        this.commandInput.extractRenderState(context, mouseX, mouseY, delta);
 
         // Status
         EmbeddedServer server = ServerManagerMod.getInstance().getServerManager().getServer(instance.getId());
         String status = server != null && server.isRunning() ? "Server running" : "Server not running";
         int statusColor = server != null && server.isRunning() ? 0xFF88FF88 : 0xFFFF8888;
-        context.drawTextWithShadow(this.textRenderer, status, 10, this.height - 25, statusColor);
+        context.text(this.font, status, 10, this.height - 25, statusColor);
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         // Remove listener
         if (consoleListener != null) {
             EmbeddedServer server = ServerManagerMod.getInstance().getServerManager().getServer(instance.getId());
@@ -454,6 +454,6 @@ public class ConsoleScreen extends Screen {
                 server.removeConsoleListener(consoleListener);
             }
         }
-        this.client.setScreen(parent);
+        this.minecraft.gui.setScreen(parent);
     }
 }

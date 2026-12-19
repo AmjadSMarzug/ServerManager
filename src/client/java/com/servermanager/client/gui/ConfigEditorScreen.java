@@ -1,20 +1,20 @@
 package com.servermanager.client.gui;
 
 import com.servermanager.ServerManagerMod;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public class ConfigEditorScreen extends Screen {
     private final Screen parent;
@@ -37,7 +37,7 @@ public class ConfigEditorScreen extends Screen {
     private static final int EDITOR_PADDING = 10;
 
     public ConfigEditorScreen(Screen parent, Path filePath) {
-        super(Text.literal("Edit: " + filePath.getFileName().toString()));
+        super(Component.literal("Edit: " + filePath.getFileName().toString()));
         this.parent = parent;
         this.filePath = filePath;
         this.lines = new ArrayList<>();
@@ -57,19 +57,19 @@ public class ConfigEditorScreen extends Screen {
         loadFile();
 
         // Save button - saves and closes
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.literal("Save"),
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Save"),
                 button -> {
                     saveFile();
-                    this.client.setScreen(parent);
+                    this.minecraft.gui.setScreen(parent);
                 }
-        ).dimensions(this.width / 2 - 105, this.height - 52, 100, 20).build());
+        ).bounds(this.width / 2 - 105, this.height - 52, 100, 20).build());
 
         // Cancel button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.cancel"),
-                button -> this.client.setScreen(parent)
-        ).dimensions(this.width / 2 + 5, this.height - 52, 100, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.cancel"),
+                button -> this.minecraft.gui.setScreen(parent)
+        ).bounds(this.width / 2 + 5, this.height - 52, 100, 20).build());
     }
 
     private void loadFile() {
@@ -187,20 +187,20 @@ public class ConfigEditorScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
+    public boolean keyPressed(KeyEvent input) {
         int keyCode = input.key();
         int modifiers = input.modifiers();
-        boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
-        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
+        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0;
 
         // Ctrl+S - Save
-        if (ctrl && keyCode == GLFW.GLFW_KEY_S) {
+        if (ctrl && keyCode == InputConstants.KEY_S) {
             saveFile();
             return true;
         }
 
         // Ctrl+A - Select all
-        if (ctrl && keyCode == GLFW.GLFW_KEY_A) {
+        if (ctrl && keyCode == InputConstants.KEY_A) {
             selectionStartLine = 0;
             selectionStartCol = 0;
             cursorLine = lines.size() - 1;
@@ -209,26 +209,26 @@ public class ConfigEditorScreen extends Screen {
         }
 
         // Ctrl+C - Copy
-        if (ctrl && keyCode == GLFW.GLFW_KEY_C) {
-            if (hasSelection() && this.client != null) {
-                this.client.keyboard.setClipboard(getSelectedText());
+        if (ctrl && keyCode == InputConstants.KEY_C) {
+            if (hasSelection() && this.minecraft != null) {
+                this.minecraft.keyboardHandler.setClipboard(getSelectedText());
             }
             return true;
         }
 
         // Ctrl+X - Cut
-        if (ctrl && keyCode == GLFW.GLFW_KEY_X) {
-            if (hasSelection() && this.client != null) {
-                this.client.keyboard.setClipboard(getSelectedText());
+        if (ctrl && keyCode == InputConstants.KEY_X) {
+            if (hasSelection() && this.minecraft != null) {
+                this.minecraft.keyboardHandler.setClipboard(getSelectedText());
                 deleteSelection();
             }
             return true;
         }
 
         // Ctrl+V - Paste
-        if (ctrl && keyCode == GLFW.GLFW_KEY_V) {
-            if (this.client != null) {
-                String clipboard = this.client.keyboard.getClipboard();
+        if (ctrl && keyCode == InputConstants.KEY_V) {
+            if (this.minecraft != null) {
+                String clipboard = this.minecraft.keyboardHandler.getClipboard();
                 if (clipboard != null && !clipboard.isEmpty()) {
                     if (hasSelection()) {
                         deleteSelection();
@@ -259,7 +259,7 @@ public class ConfigEditorScreen extends Screen {
 
         // Navigation with optional shift for selection
         switch (keyCode) {
-            case GLFW.GLFW_KEY_UP -> {
+            case InputConstants.KEY_UP -> {
                 if (shift) startSelection();
                 else clearSelection();
                 if (cursorLine > 0) {
@@ -269,7 +269,7 @@ public class ConfigEditorScreen extends Screen {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_DOWN -> {
+            case InputConstants.KEY_DOWN -> {
                 if (shift) startSelection();
                 else clearSelection();
                 if (cursorLine < lines.size() - 1) {
@@ -279,7 +279,7 @@ public class ConfigEditorScreen extends Screen {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_LEFT -> {
+            case InputConstants.KEY_LEFT -> {
                 if (shift) startSelection();
                 else clearSelection();
                 if (cursorColumn > 0) {
@@ -290,7 +290,7 @@ public class ConfigEditorScreen extends Screen {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_RIGHT -> {
+            case InputConstants.KEY_RIGHT -> {
                 if (shift) startSelection();
                 else clearSelection();
                 if (cursorColumn < getCurrentLine().length()) {
@@ -301,19 +301,19 @@ public class ConfigEditorScreen extends Screen {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_HOME -> {
+            case InputConstants.KEY_HOME -> {
                 if (shift) startSelection();
                 else clearSelection();
                 cursorColumn = 0;
                 return true;
             }
-            case GLFW.GLFW_KEY_END -> {
+            case InputConstants.KEY_END -> {
                 if (shift) startSelection();
                 else clearSelection();
                 cursorColumn = getCurrentLine().length();
                 return true;
             }
-            case GLFW.GLFW_KEY_PAGE_UP -> {
+            case InputConstants.KEY_PAGEUP -> {
                 if (shift) startSelection();
                 else clearSelection();
                 cursorLine = Math.max(0, cursorLine - maxVisibleLines);
@@ -321,7 +321,7 @@ public class ConfigEditorScreen extends Screen {
                 ensureCursorVisible();
                 return true;
             }
-            case GLFW.GLFW_KEY_PAGE_DOWN -> {
+            case InputConstants.KEY_PAGEDOWN -> {
                 if (shift) startSelection();
                 else clearSelection();
                 cursorLine = Math.min(lines.size() - 1, cursorLine + maxVisibleLines);
@@ -329,12 +329,12 @@ public class ConfigEditorScreen extends Screen {
                 ensureCursorVisible();
                 return true;
             }
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                 if (hasSelection()) deleteSelection();
                 insertNewLine();
                 return true;
             }
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_BACKSPACE -> {
                 if (hasSelection()) {
                     deleteSelection();
                 } else {
@@ -342,7 +342,7 @@ public class ConfigEditorScreen extends Screen {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_DELETE -> {
+            case InputConstants.KEY_DELETE -> {
                 if (hasSelection()) {
                     deleteSelection();
                 } else {
@@ -350,7 +350,7 @@ public class ConfigEditorScreen extends Screen {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_TAB -> {
+            case InputConstants.KEY_TAB -> {
                 if (hasSelection()) deleteSelection();
                 insertText("    ");
                 return true;
@@ -361,7 +361,7 @@ public class ConfigEditorScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(CharInput input) {
+    public boolean charTyped(CharacterEvent input) {
         int codepoint = input.codepoint();
         if (codepoint >= 32 && codepoint != 127) {
             if (hasSelection()) deleteSelection();
@@ -446,7 +446,7 @@ public class ConfigEditorScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean handled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
         double mouseX = click.x();
         double mouseY = click.y();
 
@@ -478,7 +478,7 @@ public class ConfigEditorScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+    public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
         double mouseX = click.x();
         double mouseY = click.y();
 
@@ -500,7 +500,7 @@ public class ConfigEditorScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(Click click) {
+    public boolean mouseReleased(MouseButtonEvent click) {
         if (click.button() == 0) {
             isSelecting = false;
             // If selection start equals cursor, clear selection (just a click)
@@ -516,7 +516,7 @@ public class ConfigEditorScreen extends Screen {
 
         int totalWidth = 0;
         for (int i = 0; i < line.length(); i++) {
-            int charWidth = this.textRenderer.getWidth(String.valueOf(line.charAt(i)));
+            int charWidth = this.font.width(String.valueOf(line.charAt(i)));
             if (totalWidth + charWidth / 2 > xOffset) {
                 return i;
             }
@@ -526,17 +526,17 @@ public class ConfigEditorScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         int lineHeight = getLineHeight();
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 10, 0xFFFFFFFF);
 
         // Modified indicator
         if (hasChanges) {
-            context.drawTextWithShadow(this.textRenderer, "*", this.width / 2 + this.textRenderer.getWidth(this.title.getString()) / 2 + 5, 10, 0xFFFF5555);
+            context.text(this.font, "*", this.width / 2 + this.font.width(this.title.getString()) / 2 + 5, 10, 0xFFFF5555);
         }
 
         // Editor background
@@ -574,8 +574,8 @@ public class ConfigEditorScreen extends Screen {
         for (int i = scrollOffset; i < Math.min(lines.size(), scrollOffset + maxVisibleLines); i++) {
             // Line number
             String lineNum = String.valueOf(i + 1);
-            int lineNumX = editorLeft + 30 - this.textRenderer.getWidth(lineNum);
-            context.drawTextWithShadow(this.textRenderer, lineNum, lineNumX, y, 0xFF666666);
+            int lineNumX = editorLeft + 30 - this.font.width(lineNum);
+            context.text(this.font, lineNum, lineNumX, y, 0xFF666666);
 
             // Current line highlight (if no selection on this line)
             if (i == cursorLine && !hasSelection()) {
@@ -588,19 +588,19 @@ public class ConfigEditorScreen extends Screen {
             // Draw selection highlight
             if (hasSelection() && i >= selStartLine && i <= selEndLine) {
                 int highlightStartX = textX;
-                int highlightEndX = textX + this.textRenderer.getWidth(line);
+                int highlightEndX = textX + this.font.width(line);
 
                 if (i == selStartLine && i == selEndLine) {
                     String before = line.substring(0, Math.min(selStartCol, line.length()));
                     String selected = line.substring(Math.min(selStartCol, line.length()), Math.min(selEndCol, line.length()));
-                    highlightStartX = textX + this.textRenderer.getWidth(before);
-                    highlightEndX = highlightStartX + this.textRenderer.getWidth(selected);
+                    highlightStartX = textX + this.font.width(before);
+                    highlightEndX = highlightStartX + this.font.width(selected);
                 } else if (i == selStartLine) {
                     String before = line.substring(0, Math.min(selStartCol, line.length()));
-                    highlightStartX = textX + this.textRenderer.getWidth(before);
+                    highlightStartX = textX + this.font.width(before);
                 } else if (i == selEndLine) {
                     String selected = line.substring(0, Math.min(selEndCol, line.length()));
-                    highlightEndX = textX + this.textRenderer.getWidth(selected);
+                    highlightEndX = textX + this.font.width(selected);
                 }
 
                 context.fill(highlightStartX, y - 1, highlightEndX, y + lineHeight - 1, 0xFF3355AA);
@@ -611,18 +611,18 @@ public class ConfigEditorScreen extends Screen {
 
             // Truncate if too long
             String displayLine = line;
-            if (this.textRenderer.getWidth(displayLine) > maxWidth) {
-                while (this.textRenderer.getWidth(displayLine + "...") > maxWidth && displayLine.length() > 0) {
+            if (this.font.width(displayLine) > maxWidth) {
+                while (this.font.width(displayLine + "...") > maxWidth && displayLine.length() > 0) {
                     displayLine = displayLine.substring(0, displayLine.length() - 1);
                 }
                 displayLine += "...";
             }
 
-            context.drawTextWithShadow(this.textRenderer, displayLine, textX, y, textColor);
+            context.text(this.font, displayLine, textX, y, textColor);
 
             // Cursor
             if (i == cursorLine) {
-                int cursorX = textX + this.textRenderer.getWidth(line.substring(0, Math.min(cursorColumn, line.length())));
+                int cursorX = textX + this.font.width(line.substring(0, Math.min(cursorColumn, line.length())));
                 if ((System.currentTimeMillis() / 500) % 2 == 0) {
                     context.fill(cursorX, y, cursorX + 1, y + lineHeight - 2, 0xFFFFFFFF);
                 }
@@ -647,7 +647,7 @@ public class ConfigEditorScreen extends Screen {
         if (hasSelection()) {
             status += " | Selected";
         }
-        context.drawTextWithShadow(this.textRenderer, status, EDITOR_PADDING, this.height - 25, 0xFF888888);
+        context.text(this.font, status, EDITOR_PADDING, this.height - 25, 0xFF888888);
     }
 
     private int getLineColor(String line) {
@@ -671,7 +671,7 @@ public class ConfigEditorScreen extends Screen {
     }
 
     @Override
-    public void close() {
-        this.client.setScreen(parent);
+    public void onClose() {
+        this.minecraft.gui.setScreen(parent);
     }
 }

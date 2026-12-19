@@ -2,14 +2,6 @@ package com.servermanager.client.gui;
 
 import com.servermanager.ServerManagerMod;
 import com.servermanager.config.ServerInstance;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -20,6 +12,13 @@ import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public class PluginManagerScreen extends Screen {
     private final Screen parent;
@@ -28,7 +27,7 @@ public class PluginManagerScreen extends Screen {
     private PluginListWidget pluginList;
 
     public PluginManagerScreen(Screen parent, ServerInstance instance) {
-        super(Text.translatable("servermanager.screen.plugin_manager"));
+        super(Component.translatable("servermanager.screen.plugin_manager"));
         this.parent = parent;
         this.instance = instance;
     }
@@ -38,29 +37,29 @@ public class PluginManagerScreen extends Screen {
         int listWidth = this.width - 40;
         int listHeight = this.height - 145;
 
-        this.pluginList = new PluginListWidget(this.client, listWidth, listHeight, 50, 24);
+        this.pluginList = new PluginListWidget(this.minecraft, listWidth, listHeight, 50, 24);
         this.pluginList.setX(20);
-        this.addSelectableChild(this.pluginList);
+        this.addWidget(this.pluginList);
 
         loadPlugins();
 
         // Open plugins folder button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.plugin.open_folder"),
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.plugin.open_folder"),
                 button -> openPluginsFolder()
-        ).dimensions(this.width / 2 - 100, this.height - 82, 200, 20).build());
+        ).bounds(this.width / 2 - 100, this.height - 82, 200, 20).build());
 
         // Refresh button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.plugin.refresh"),
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.plugin.refresh"),
                 button -> loadPlugins()
-        ).dimensions(this.width / 2 - 100, this.height - 58, 95, 20).build());
+        ).bounds(this.width / 2 - 100, this.height - 58, 95, 20).build());
 
         // Back button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.back"),
-                button -> this.client.setScreen(parent)
-        ).dimensions(this.width / 2 + 5, this.height - 58, 95, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.back"),
+                button -> this.minecraft.gui.setScreen(parent)
+        ).bounds(this.width / 2 + 5, this.height - 58, 95, 20).build());
     }
 
     private void loadPlugins() {
@@ -98,7 +97,7 @@ public class PluginManagerScreen extends Screen {
             }
         }
 
-        this.client.setScreen(new FileListScreen(this, instance, dataFolder));
+        this.minecraft.gui.setScreen(new FileListScreen(this, instance, dataFolder));
     }
 
     /**
@@ -156,43 +155,43 @@ public class PluginManagerScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 15, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
 
         // Subtitle
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                Text.literal(instance.getName()),
+        context.centeredText(this.font,
+                Component.literal(instance.getName()),
                 this.width / 2, 30, 0xFFAAAAAA);
 
         // Plugin list
-        this.pluginList.render(context, mouseX, mouseY, delta);
+        this.pluginList.extractRenderState(context, mouseX, mouseY, delta);
 
         // Hint text
         if (pluginList.children().isEmpty()) {
-            context.drawCenteredTextWithShadow(this.textRenderer,
-                    Text.translatable("servermanager.plugin.no_plugins"),
+            context.centeredText(this.font,
+                    Component.translatable("servermanager.plugin.no_plugins"),
                     this.width / 2, this.height / 2 - 20, 0xFF888888);
-            context.drawCenteredTextWithShadow(this.textRenderer,
-                    Text.translatable("servermanager.plugin.add_hint"),
+            context.centeredText(this.font,
+                    Component.translatable("servermanager.plugin.add_hint"),
                     this.width / 2, this.height / 2 - 5, 0xFF666666);
         } else {
-            context.drawCenteredTextWithShadow(this.textRenderer,
-                    Text.translatable("servermanager.version.hint"),
+            context.centeredText(this.font,
+                    Component.translatable("servermanager.version.hint"),
                     this.width / 2, this.height - 106, 0xFF666666);
         }
     }
 
     @Override
-    public void close() {
-        this.client.setScreen(parent);
+    public void onClose() {
+        this.minecraft.gui.setScreen(parent);
     }
 
-    public static class PluginListWidget extends AlwaysSelectedEntryListWidget<PluginListWidget.PluginEntry> {
+    public static class PluginListWidget extends ObjectSelectionList<PluginListWidget.PluginEntry> {
 
-        public PluginListWidget(MinecraftClient client, int width, int height, int y, int itemHeight) {
+        public PluginListWidget(Minecraft client, int width, int height, int y, int itemHeight) {
             super(client, width, height, y, itemHeight);
         }
 
@@ -210,7 +209,7 @@ public class PluginManagerScreen extends Screen {
             return this.width - 20;
         }
 
-        public static class PluginEntry extends AlwaysSelectedEntryListWidget.Entry<PluginEntry> {
+        public static class PluginEntry extends ObjectSelectionList.Entry<PluginEntry> {
             private final Path pluginJar;
             private final PluginManagerScreen parent;
             private final String displayName;
@@ -229,7 +228,7 @@ public class PluginManagerScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(Click click, boolean handled) {
+            public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
                 if (click.button() == 0) {
                     long now = System.currentTimeMillis();
                     if (now - lastClickTime < 250) {
@@ -242,8 +241,8 @@ public class PluginManagerScreen extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
-                MinecraftClient client = MinecraftClient.getInstance();
+            public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                Minecraft client = Minecraft.getInstance();
 
                 int x = this.getContentX();
                 int y = this.getContentY();
@@ -252,19 +251,19 @@ public class PluginManagerScreen extends Screen {
                 String prefix = hasDataFolder ? "[P] " : "    ";
                 int color = hasDataFolder ? 0xFF88FF88 : 0xFFFFFFFF;
 
-                context.drawTextWithShadow(client.textRenderer, prefix + displayName, x, y + 4, color);
+                context.text(client.font, prefix + displayName, x, y + 4, color);
 
                 // Data folder indicator
                 if (hasDataFolder) {
-                    Text hint = Text.translatable("servermanager.plugin.has_config");
-                    int hintX = x + parent.pluginList.getRowWidth() - client.textRenderer.getWidth(hint) - 10;
-                    context.drawTextWithShadow(client.textRenderer, hint, hintX, y + 4, 0xFF888888);
+                    Component hint = Component.translatable("servermanager.plugin.has_config");
+                    int hintX = x + parent.pluginList.getRowWidth() - client.font.width(hint) - 10;
+                    context.text(client.font, hint, hintX, y + 4, 0xFF888888);
                 }
             }
 
             @Override
-            public Text getNarration() {
-                return Text.literal(displayName);
+            public Component getNarration() {
+                return Component.literal(displayName);
             }
         }
     }

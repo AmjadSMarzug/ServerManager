@@ -1,15 +1,14 @@
 package com.servermanager.client.gui;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public class VersionSelectScreen extends Screen {
     private final Screen parent;
@@ -20,7 +19,7 @@ public class VersionSelectScreen extends Screen {
     private VersionListWidget versionList;
 
     public VersionSelectScreen(Screen parent, List<String> versions, String currentVersion, Consumer<String> onSelect) {
-        super(Text.translatable("servermanager.version.title"));
+        super(Component.translatable("servermanager.version.title"));
         this.parent = parent;
         this.versions = versions;
         this.currentVersion = currentVersion;
@@ -32,9 +31,9 @@ public class VersionSelectScreen extends Screen {
         int listWidth = this.width - 80;
         int listHeight = this.height - 100;
 
-        this.versionList = new VersionListWidget(this.client, listWidth, listHeight, 40, 20);
+        this.versionList = new VersionListWidget(this.minecraft, listWidth, listHeight, 40, 20);
         this.versionList.setX(40);
-        this.addSelectableChild(this.versionList);
+        this.addWidget(this.versionList);
 
         // Populate list
         if (versions != null) {
@@ -50,55 +49,55 @@ public class VersionSelectScreen extends Screen {
         }
 
         // Select button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.version.select"),
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.version.select"),
                 button -> selectVersion()
-        ).dimensions(this.width / 2 - 105, this.height - 52, 100, 20).build());
+        ).bounds(this.width / 2 - 105, this.height - 52, 100, 20).build());
 
         // Cancel button
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("servermanager.button.cancel"),
-                button -> this.client.setScreen(parent)
-        ).dimensions(this.width / 2 + 5, this.height - 52, 100, 20).build());
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("servermanager.button.cancel"),
+                button -> this.minecraft.gui.setScreen(parent)
+        ).bounds(this.width / 2 + 5, this.height - 52, 100, 20).build());
     }
 
     private void selectVersion() {
-        VersionListWidget.VersionEntry selected = versionList.getSelectedOrNull();
+        VersionListWidget.VersionEntry selected = versionList.getSelected();
         if (selected != null) {
             onSelect.accept(selected.getVersion());
         }
-        this.client.setScreen(parent);
+        this.minecraft.gui.setScreen(parent);
     }
 
     void selectAndClose(String version) {
         onSelect.accept(version);
-        this.client.setScreen(parent);
+        this.minecraft.gui.setScreen(parent);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         // Title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 15, 0xFFFFFFFF);
+        context.centeredText(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
 
         // Hint
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                Text.translatable("servermanager.version.hint"),
+        context.centeredText(this.font,
+                Component.translatable("servermanager.version.hint"),
                 this.width / 2, 28, 0xFF888888);
 
         // Version list
-        this.versionList.render(context, mouseX, mouseY, delta);
+        this.versionList.extractRenderState(context, mouseX, mouseY, delta);
     }
 
     @Override
-    public void close() {
-        this.client.setScreen(parent);
+    public void onClose() {
+        this.minecraft.gui.setScreen(parent);
     }
 
-    public static class VersionListWidget extends AlwaysSelectedEntryListWidget<VersionListWidget.VersionEntry> {
+    public static class VersionListWidget extends ObjectSelectionList<VersionListWidget.VersionEntry> {
 
-        public VersionListWidget(MinecraftClient client, int width, int height, int y, int itemHeight) {
+        public VersionListWidget(Minecraft client, int width, int height, int y, int itemHeight) {
             super(client, width, height, y, itemHeight);
         }
 
@@ -112,7 +111,7 @@ public class VersionSelectScreen extends Screen {
             return this.width - 20;
         }
 
-        public static class VersionEntry extends AlwaysSelectedEntryListWidget.Entry<VersionEntry> {
+        public static class VersionEntry extends ObjectSelectionList.Entry<VersionEntry> {
             private final String version;
             private final VersionSelectScreen parent;
             private long lastClickTime = 0;
@@ -127,7 +126,7 @@ public class VersionSelectScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(Click click, boolean handled) {
+            public boolean mouseClicked(MouseButtonEvent click, boolean handled) {
                 if (click.button() == 0) {
                     long now = System.currentTimeMillis();
                     if (now - lastClickTime < 250) {
@@ -141,19 +140,19 @@ public class VersionSelectScreen extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
-                MinecraftClient client = MinecraftClient.getInstance();
+            public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                Minecraft client = Minecraft.getInstance();
 
                 int x = this.getContentX();
                 int y = this.getContentY();
 
                 int color = 0xFFFFFFFF;
-                context.drawTextWithShadow(client.textRenderer, version, x + 5, y + 4, color);
+                context.text(client.font, version, x + 5, y + 4, color);
             }
 
             @Override
-            public Text getNarration() {
-                return Text.literal(version);
+            public Component getNarration() {
+                return Component.literal(version);
             }
         }
     }
