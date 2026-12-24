@@ -34,6 +34,11 @@ public class ConsoleScreen extends Screen {
     private int selectionEndCol = -1;
     private boolean isSelecting = false;
 
+    // scrollbar dragging + leftover scroll from smooth/trackpad wheels
+    private boolean draggingScrollbar = false;
+    private int dragGrab = 0;
+    private double scrollLeftover = 0;
+
     public ConsoleScreen(Screen parent, ServerInstance instance) {
         super(Component.literal("Console: " + instance.getName()));
         this.parent = parent;
@@ -129,6 +134,31 @@ public class ConsoleScreen extends Screen {
         }
     }
 
+    private boolean hasScrollbar() {
+        return consoleLines.size() > maxVisibleLines;
+    }
+
+    private int trackHeight() {
+        return (this.height - 60) - 30 - 4;
+    }
+
+    private int thumbHeight() {
+        return Math.max(20, trackHeight() * maxVisibleLines / Math.max(1, consoleLines.size()));
+    }
+
+    private int thumbY() {
+        int maxScroll = Math.max(1, consoleLines.size() - maxVisibleLines);
+        return 30 + 2 + (trackHeight() - thumbHeight()) * scrollOffset / maxScroll;
+    }
+
+    private void scrollToThumb(int top) {
+        int room = trackHeight() - thumbHeight();
+        if (room <= 0) return;
+        int maxScroll = Math.max(0, consoleLines.size() - maxVisibleLines);
+        double t = (double) (top - 32) / room;
+        scrollOffset = (int) Math.round(Math.max(0, Math.min(1, t)) * maxScroll);
+    }
+
     public void scroll(int amount) {
         int maxScroll = Math.max(0, consoleLines.size() - maxVisibleLines);
         scrollOffset += amount;
@@ -169,7 +199,13 @@ public class ConsoleScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        scroll((int) -verticalAmount * 3);
+        // sdl gives small fractional steps, so keep the leftover instead of rounding it away
+        scrollLeftover -= verticalAmount * 3;
+        int lines = (int) scrollLeftover;
+        if (lines != 0) {
+            scroll(lines);
+            scrollLeftover -= lines;
+        }
         return true;
     }
 
@@ -184,6 +220,18 @@ public class ConsoleScreen extends Screen {
         int consoleBottom = this.height - 60;
         int consoleLeft = 10;
         int consoleRight = this.width - 10;
+
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && hasScrollbar()
+                && mouseX >= consoleRight - 8 && mouseX <= consoleRight
+                && mouseY >= consoleTop && mouseY <= consoleBottom) {
+            int thumbY = thumbY();
+            int thumbH = thumbHeight();
+            // grab the thumb where it was clicked, or jump so the thumb centres on the click
+            dragGrab = (mouseY >= thumbY && mouseY <= thumbY + thumbH) ? (int) mouseY - thumbY : thumbH / 2;
+            draggingScrollbar = true;
+            scrollToThumb((int) mouseY - dragGrab);
+            return true;
+        }
 
         if (button == InputConstants.MOUSE_BUTTON_LEFT && mouseX >= consoleLeft && mouseX <= consoleRight &&
             mouseY >= consoleTop && mouseY <= consoleBottom) {
@@ -228,6 +276,11 @@ public class ConsoleScreen extends Screen {
         double mouseY = click.y();
         int button = click.button();
 
+        if (draggingScrollbar) {
+            scrollToThumb((int) mouseY - dragGrab);
+            return true;
+        }
+
         if (isSelecting && button == InputConstants.MOUSE_BUTTON_LEFT) {
             int consoleTop = 30;
             int consoleLeft = 10;
@@ -250,6 +303,7 @@ public class ConsoleScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent click) {
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             isSelecting = false;
+            draggingScrollbar = false;
         }
         return super.mouseReleased(click);
     }
@@ -425,14 +479,14 @@ public class ConsoleScreen extends Screen {
         }
 
         // Scrollbar
-        if (consoleLines.size() > maxVisibleLines) {
-            int scrollbarHeight = consoleBottom - consoleTop - 4;
-            int thumbHeight = Math.max(20, scrollbarHeight * maxVisibleLines / consoleLines.size());
-            int maxScroll = consoleLines.size() - maxVisibleLines;
-            int thumbY = consoleTop + 2 + (scrollbarHeight - thumbHeight) * scrollOffset / maxScroll;
+        if (hasScrollbar()) {
+            int thumbY = thumbY();
+            int thumbHeight = thumbHeight();
+            boolean hot = draggingScrollbar || (mouseX >= consoleRight - 8 && mouseX <= consoleRight
+                    && mouseY >= thumbY && mouseY <= thumbY + thumbHeight);
 
             context.fill(consoleRight - 6, consoleTop + 2, consoleRight - 2, consoleBottom - 2, 0xFF333333);
-            context.fill(consoleRight - 6, thumbY, consoleRight - 2, thumbY + thumbHeight, 0xFF666666);
+            context.fill(consoleRight - 6, thumbY, consoleRight - 2, thumbY + thumbHeight, hot ? 0xFF999999 : 0xFF666666);
         }
 
         // Command input

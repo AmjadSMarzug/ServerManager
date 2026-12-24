@@ -24,6 +24,7 @@ public class ConfigEditorScreen extends Screen {
     private int cursorLine = 0;
     private int cursorColumn = 0;
     private int scrollOffset = 0;
+    private double scrollLeftover = 0;
     private int maxVisibleLines;
     private boolean hasChanges = false;
 
@@ -440,7 +441,10 @@ public class ConfigEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        scrollOffset -= (int) verticalAmount * 3;
+        scrollLeftover -= verticalAmount * 3;
+        int step = (int) scrollLeftover;
+        scrollOffset += step;
+        scrollLeftover -= step;
         scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, lines.size() - maxVisibleLines)));
         return true;
     }
